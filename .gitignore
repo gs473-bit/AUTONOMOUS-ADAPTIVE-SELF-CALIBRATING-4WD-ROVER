@@ -13,6 +13,10 @@ env/
 .pytest_cache/
 .coverage
 htmlcov/
+*.egg-info/
+
+# PlatformIO build output
+firmware/stm32/.pio/
 
 # Editor and operating-system files
 .DS_Store

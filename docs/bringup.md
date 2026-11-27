@@ -83,7 +83,7 @@ All tests below are planned. **PROPOSED: verify pinmap and assembly before flash
 13. **E-stop — DANGEROUS when powered.** Open normally-closed hardware contact, verify all four motor VM feeds drop and GPIO E-stop latches. Wire-break must be detected. Manual switch release alone must NOT rearm.
     **PASS:** power cut without relying on Pi/USB and explicit rearm required.
 
-14. **Smartphone UI / closed-loop speed / ground test.** Phone uses an authenticated Pi-only local web endpoint (see `docs/smartphone_control.md`), NEVER iBUS. Verify manual STOP and loss of Wi-Fi/phone input with **motor power disconnected first**. Enable drive only after speed limits, motor supply, E-stop, current sense and timeout are physically qualified. Tune PID on stands, then start low-speed ground trials.
+14. **Smartphone UI / closed-loop speed / ground test.** Phone uses an authenticated Pi-only local web endpoint (see `docs/smartphone_control.md`). The STM32 i-BUS input is separate and supports bench diagnostics only. Verify manual STOP and loss of Wi-Fi/phone input with **motor power disconnected first**. Enable drive only after speed limits, motor supply, E-stop, current sense and timeout are physically qualified. Tune PID on stands, then start low-speed ground trials.
     **PASS:** no unsafe overspeed/stall/overcurrent; only then controlled low-speed ground run.
 
 **Systemd (only after reviewed service path and username):**
@@ -100,3 +100,36 @@ sudo systemctl enable --now aether.service
 sudo journalctl -u aether.service -f
 ```
 STOP: `sudo systemctl stop aether.service`. REBOOT: `sudo reboot`. SHUTDOWN: `sudo shutdown -h now`. Git rollback: `git log --oneline -5` then `git switch --detach <known-good-sha>` (deploy only after repeat tests). If Pi freezes, use E-stop before power recovery; never unplug motor-control USB expecting a guaranteed mechanical brake.
+
+### Dual IMU and receiver bench checks
+
+With motor power disconnected and after enabling Pi I²C, run
+`python -m rover.sensors.bench_check imu` from the Pi environment with
+the Pi dependencies installed. This reads both MPU6050 addresses over I²C1.
+Use the MPU6050 at `0x68` as the primary IMU. The second module is optional
+for bench comparison. The estimator accepts a single yaw-rate input.
+
+With the new bench firmware flashed and motor power disconnected, stop the
+Aether service if it owns the USB serial port. Reset the Nucleo so the command
+sequence starts fresh, then run
+`python -m rover.sensors.bench_check radio --device /dev/ttyACM0`.
+Move one stick or switch at a time and record its channel. Switch off the
+transmitter with the motor supply still disconnected and record whether the
+receiver sends preset values or stops sending frames. Check switch positions,
+neutral values and loss behavior before implementing radio drive.
+
+For a Mac-only receiver test, use the same command with the Nucleo serial
+device reported by `ls /dev/cu.usbmodem*` and the local Aether Python environment.
+
+### Wheel direction and encoder sign
+
+With the rover lifted, check one wheel at a time. In the forward direction,
+the top of the tire moves toward the front of the rover. Disconnect motor
+power before swapping the motor leads on `OUT1` and `OUT2` for any reversed
+wheel. Keep the driver's power polarity and the encoder supply as wired.
+
+With motor power still disconnected and encoder logic powered, verify that
+forward wheel rotation produces a positive encoder delta. If it reads negative,
+swap only the encoder A/B signals for that wheel, or apply a per-wheel encoder
+sign in firmware. Use one correction and record it in the wiring log. Verify
+command direction and encoder direction together before closed-loop operation.

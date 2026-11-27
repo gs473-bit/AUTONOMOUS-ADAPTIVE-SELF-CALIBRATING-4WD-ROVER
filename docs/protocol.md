@@ -14,3 +14,12 @@ The physical E-stop must cut motor power and cannot rely on this protocol.
 Extra local-safety commands: 0x09 CLEAR_ESTOP (requires released/debounced physical NC circuit, explicit packet); 0x0A FAULT_REQ (returns 0x84 fault log). These never bypass the hardware actuation interlock.
 
 Mode 0 = smartphone/manual, 1 = autonomous, 2 (legacy RC) is rejected. Telemetry byte 57 stays present and is fixed to zero for version-1 packet compatibility. The STM32 itself still enforces E-stop and lost-command protection independently of Wi-Fi/Pi.
+
+### Receive-only radio bench status
+
+Send an empty `RADIO_REQ` (0x0B). The STM32 replies with `RADIO_STATUS`
+(0x85): one byte for recent valid i-BUS frames, followed by ten little-endian
+uint16 raw channels. If no checksum-valid frame was received within 100 ms,
+the flag and all channel values are zero. Frame freshness alone cannot identify
+RF loss because a receiver can continue transmitting failsafe channel values.
+These messages neither arm the rover nor renew a motion lease.

@@ -1,5 +1,7 @@
-# Smartphone teleoperation — Pi only, no FlySky receiver
+# Smartphone teleoperation over Raspberry Pi
 **STATUS: host-mocked UI; not hardware-verified. Firmware motor actuation is disabled.**
+
+FlySky receiver diagnostics use a separate STM32 UART. See [radio bench checks](bringup.md#dual-imu-and-receiver-bench-checks).
 ```text
 Phone browser (authenticated HTTPS/VPN)
     -> Raspberry Pi localhost phone service (HTTP 127.0.0.1:8080)

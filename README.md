@@ -1,9 +1,11 @@
 # AETHER-X 01 — Current hardware decisions (2026-11-21)
 - **4× HC-SR04** on Raspberry Pi; unique GPIO pairs and physical orientations remain TODO. **Each ECHO requires a 5V-to-3.3V divider.**
-- **Smartphone instead of FlySky/iBUS**: Wi-Fi/secure private network -> Raspberry Pi phone UI -> USB VCP -> STM32. STM32 retains independent 200 ms timeout and hardware E-stop. No on-boot or remote auto-arming.
+- **Phone and radio:** The phone UI sends commands via Raspberry Pi USB VCP. The FlySky FS-iA10B connects to the Nucleo for receive-only i-BUS bench diagnostics. STM32 retains its independent 200 ms motion timeout and hardware E-stop. Arming requires an explicit action.
 - **Battery:** user-confirmed 3S2P NMC, **12V nominal, 4000mAh, 4A continuous**; peak/BMS/fuse/connector details pending. The four motors and Pi share this budget and must be current-budgeted.
 - **Motor sheet caution:** Tronsun 26:1 example states 231 RPM at 12 V, so it must NOT be silently treated as your 12 V 60 RPM variant. Seller's 103:1 / 60 RPM row is a possible match, not verified. Encoder output-shaft x4 counts remain TODO.
 - **Firmware motor actuation remains OFF.** See `docs/smartphone_control.md`, `docs/bringup.md`, `docs/config_todo.md`.
+
+Bench wiring references: [Nucleo, motors and FlySky receiver](docs/schematics/Aether_Wiring_Schematics.pdf) and [Pi, camera and sensors](docs/schematics/Aether_Raspberry_Pi_Schematic.pdf).
 
 ---
 # AETHER-X 01 — Pi/Nucleo split architecture (current development branch)

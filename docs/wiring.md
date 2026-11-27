@@ -23,7 +23,10 @@
 | Nucleo battery ADC | PC2 ADC1 | Battery via selected voltage divider | 0–3.3V | MUST handle full 12.6V and spikes, resistor values TODO |
 | Nucleo encoders A/B | TIM2 PA0/PA1 (FL); TIM3 PA6/PA7 (FR); TIM4 PB6/PB7 (RL); TIM8 PC6/PC7 (RR) | Yellow A, Green B per motor | 3.3V IO only | Blue encoder VCC 3.3V only after physical verification, Black GND |
 | NC E-stop status | PB13 input pullup | Normally-closed contact to GND when released | 3.3V | Open circuit = ESTOP; use independent *motor-power* cut contact |
-| Smartphone manual UI | Wi-Fi -> HTTPS/VPN reverse proxy -> Pi loopback web API -> USB VCP -> Nucleo | No receiver or Pi PWM pins | software | PIN/port independent of STM32; token & limits required; browser STOP is NOT E-stop |
+| FS-iA10B i-BUS servo signal | Non-inverting 3.3 V buffer output | PB11 / CN10-18 (USART3 RX) | 3.3 V logic into STM32 | Bench diagnostics only. Servo output, not the SENS port. |
+| FS-iA10B power | B/VCC + and GND | Regulated 5 V and shared logic GND (CN10-20) | 5 V | Verify port polarity and join only grounds between the receiver supply and Nucleo USB supply. |
+| Second MPU6050 | Same I²C, 3.3 V and GND pins as primary | Pi I²C1 | 3.3 V | Primary AD0 to GND (0x68), secondary AD0 to verified 3.3 V logic rail (0x69). Verify both breakout pull-ups. |
+| Smartphone manual UI | Wi-Fi -> HTTPS/VPN reverse proxy -> Pi loopback web API -> USB VCP -> Nucleo | Dedicated Pi-to-STM32 serial link | software | PIN/port independent of STM32; token & limits required; browser STOP is NOT E-stop |
 | Motor outputs | DRV8876 OUT1/OUT2 | Motor red / white | 12V nominal | Swapping leads reverses rotation; do not hot-plug |
 | Driver PMODE | GND | Each driver PMODE | 0V | PH/EN mode selected before awakening drivers |
 

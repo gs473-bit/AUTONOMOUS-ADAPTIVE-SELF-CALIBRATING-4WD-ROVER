@@ -5,6 +5,7 @@
 #include "control/wheel_speed_loop.h"
 #include "control/mecanum_kinematics.h"
 #include "hal_port/uart_vcp.h"
+#include "hal_port/radio_rx.h"
 #include "hal_port/actuation_hw.h"
 #include "hal_port/adc_hw.h"
 #include "hal_port/iwdg_hw.h"
@@ -55,6 +56,19 @@ static void report_fault_log(void){
    put_u32(&p.payload[1u+8u*i],entry.at_ms);
    put_u32(&p.payload[5u+8u*i],entry.flags);
   }
+ }
+ (void)uart_link_queue(&link,&p);
+}
+static void report_radio(void){
+ packet_t p={0};
+ uint16_t channels[IBUS_CHANNELS]={0};
+ p.type=PKT_RADIO_STATUS;
+ p.sequence=txseq++;
+ p.length=1u+2u*IBUS_CHANNELS;
+ p.payload[0]=radio_rx_snapshot(channels);
+ for(unsigned i=0;i<IBUS_CHANNELS;i++){
+  p.payload[1u+2u*i]=(uint8_t)channels[i];
+  p.payload[2u+2u*i]=(uint8_t)(channels[i]>>8u);
  }
  (void)uart_link_queue(&link,&p);
 }
@@ -118,7 +132,7 @@ static void process(const packet_t *p,uint32_t now){
   if(p->length!=1u || p->payload[0]>1u || safety.state!=STATE_DISARMED){
    queue_ack(PKT_NACK,p->sequence,2u);break;
   }
-  mode=p->payload[0];/* 0 manual smartphone, 1 autonomous; no RC receiver */
+  mode=p->payload[0];/* 0 manual smartphone, 1 autonomous; RC diagnostics only */
   queue_ack(PKT_ACK,p->sequence,0u);break;
  case PKT_CLEAR_ESTOP:
   if(p->length || !hw_ready || !estop_rearm(&estop,now)){
@@ -129,6 +143,9 @@ static void process(const packet_t *p,uint32_t now){
  case PKT_FAULT_REQ:
   if(p->length){queue_ack(PKT_NACK,p->sequence,2u);break;}
   report_fault_log();break;
+ case PKT_RADIO_REQ:
+  if(p->length){queue_ack(PKT_NACK,p->sequence,2u);break;}
+  report_radio();break;
  case PKT_STATUS_REQ:
   if(p->length){queue_ack(PKT_NACK,p->sequence,2u);break;}
   status_packet();break;

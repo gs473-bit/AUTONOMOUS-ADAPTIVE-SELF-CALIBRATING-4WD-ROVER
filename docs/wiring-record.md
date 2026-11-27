@@ -17,7 +17,7 @@ All entries marked TODO are unverified. **NO MOTOR POWER** until actual carrier/
 | HC-SR04 TRIG | STM32 GPIO TODO | HC-SR04 TRIG | TODO | Check module trigger threshold |
 | HC-SR04 ECHO | Level shifter or divider | STM32 GPIO TODO | ECHO can be 5V | 5V -> 3.3V divider (example 1k top, 2k bottom) ONLY after measuring and verifying IO limits |
 | Pi Camera | Compatible CSI cable | Pi CSI | module-specific | OV7670 parallel is not plug-and-play CSI |
-| FlySky receiver | TODO | Receiver interface TODO | TODO | Confirm actual receiver protocol/voltage |
+| FlySky receiver | FS-iA10B | i-BUS SERVO through 3.3 V buffer to PB11 / CN10-18 | Proposed harness | Verify supply polarity, buffer, channel mapping and lost-link behavior on the bench |
 
 **Important:** if the ultrasonic ECHO is routed to Pi GPIO instead of STM32 GPIO, use compatible 3.3V level shifting. The 1k/2k divider is a nominal example for a push-pull 5V echo source, not an approved wiring prescription before module identification.
 

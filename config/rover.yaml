@@ -40,7 +40,8 @@ encoders:
 sensors:
   imu_model: MPU6050 GY-521
   imu_bus: raspberry_pi_i2c1
-  imu_i2c_address: 104 # likely 0x68, verify physically with i2cdetect
+  imu_i2c_address: 104 # primary, AD0 low
+  imu_secondary_i2c_address: 105 # bench diagnostics, AD0 high
   ultrasonic_model: HC-SR04
   ultrasonic_count: 4 # confirmed by user
   ultrasonic_gpio_pairs: null # TODO four unique (TRIG, ECHO) BCM pairs, validate against actual wiring
