@@ -12,15 +12,7 @@ from rover.config import load_config
 from rover.control.kinematics import MecanumGeometry
 from rover.navigation.follower import Follower, STOP
 from rover.navigation.grid import Grid, shortest_path
-
-
-def _point(value):
-    if not isinstance(value, list) or len(value) != 2 or not all(
-        isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-        for v in value
-    ):
-        raise ValueError("Expected a finite [x, y] point in meters")
-    return tuple(value)
+from rover.navigation.route_recorder import mission_point
 
 
 def _yaw(q):
@@ -60,8 +52,13 @@ def main():
 
     try:
         mission = json.loads(options.mission.read_text())
-        goal = _point(mission["goal"])
-        routes = [tuple(_point(p) for p in route) for route in mission.get("routes", [])]
+        if not isinstance(mission, dict):
+            raise ValueError("Expected a mission JSON object")
+        mission_frame = mission.get("frame_id")
+        if mission_frame is not None and (not isinstance(mission_frame, str) or not mission_frame):
+            raise ValueError("Mission map frame must be a nonempty string")
+        goal = mission_point(mission["goal"])
+        routes = [tuple(mission_point(p) for p in route) for route in mission.get("routes", [])]
         if any(len(route) < 2 or route[-1] != goal for route in routes):
             raise ValueError("Each candidate route must end at the mission goal")
         if options.corridors_only and not routes:
@@ -109,6 +106,7 @@ def main():
             path, twist = [], STOP
             frame = m.header.frame_id if m is not None else ""
             if (m is not None and p is not None and frame == p.header.frame_id
+                    and (mission_frame is None or mission_frame == frame)
                     and self.current(m.header, options.max_map_age_s, now)
                     and self.current(p.header, options.max_pose_age_s, now)):
                 cov = p.pose.covariance

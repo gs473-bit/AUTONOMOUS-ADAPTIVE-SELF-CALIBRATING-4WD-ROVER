@@ -1,5 +1,39 @@
 # Mapping, route replanning, and iPhone video
 
+## Teach routes with manual driving
+
+Start the recorder on the Pi in the ROS 2 environment that provides the mapped
+pose. Use one recorder per mission file. Its allowed pose gap and step should
+match your localization update rate, measured manual speeds and position noise.
+Use a goal tolerance that matches the space at the destination. See all flags
+with `python -m rover.navigation.route_recorder --help`. For example, with
+values for a small test course:
+
+```sh
+python -m rover.navigation.route_recorder mission.json \
+  --max-pose-gap-s 0.5 --max-pose-step-m 0.15 \
+  --max-xy-std-m 0.10 --goal-tolerance-m 0.10
+```
+
+1. Put the rover at the start and wait for a stable map-frame pose. From a
+   second shell in the same ROS domain, call
+   `ros2 service call /aether_route_recorder/start std_srvs/srv/Trigger '{}'`.
+2. Drive manually to the destination. The recorder collects mapped positions
+   regardless of how steering commands reach the rover. The documented
+   FlySky receiver path is receive-only diagnostics. Use the existing phone
+   controls if commissioned, or a transmitter setup that already drives the rover.
+3. Stop at the destination, then call
+   `ros2 service call /aether_route_recorder/save std_srvs/srv/Trigger '{}'`.
+   The first saved run creates the mission and sets its destination. Repeat
+   to append routes that finish near the same point, using the same map.
+4. If a run loses pose tracking or the pose jumps, call
+   `ros2 service call /aether_route_recorder/discard std_srvs/srv/Trigger '{}'`
+   and begin that run again. Close the recorder after saving your final run.
+
+The recorder is independent of the phone page and transmitter. Start and Save
+are ROS service calls. Reopen the navigation preview after saving routes so
+that it reads the updated mission file.
+
 ## Inspect a navigation mission
 
 `rover.navigation.ros_preview` uses a metric ROS 2 occupancy or cost grid and the rover's pose in the same map frame. Use a live grid that combines the SLAM map with current obstacles from a range or depth source. A saved map provides only static obstacles. The Pi CSI preview provides RGB images to the operator. It does not generate a metric free-space grid.
