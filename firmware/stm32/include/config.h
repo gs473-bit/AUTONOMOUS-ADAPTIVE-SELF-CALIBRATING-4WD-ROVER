@@ -2,6 +2,27 @@
 #define AETHER_CONFIG_H
 /* Must stay 0 until wiring, interlocks and current limits are verified. */
 #define AETHER_ACTUATION_ENABLED 0
+/* Optional 1-based i-BUS stop channel. 0 disables the radio interlock.
+ * Enable only after measuring both switch positions and the loss-of-RF preset.
+ * Low is permit; high, intermediate, stale or invalid is stop. */
+#ifndef AETHER_RADIO_STOP_CHANNEL
+#define AETHER_RADIO_STOP_CHANNEL 0
+#endif
+#if AETHER_RADIO_STOP_CHANNEL < 0 || AETHER_RADIO_STOP_CHANNEL > 10
+#error "Invalid radio stop channel"
+#endif
+/* Optional contiguous FL, FR, RL, RR inhibit channel block. */
+#ifndef AETHER_RADIO_FIRST_WHEEL_CHANNEL
+#define AETHER_RADIO_FIRST_WHEEL_CHANNEL 0
+#endif
+#if AETHER_RADIO_FIRST_WHEEL_CHANNEL < 0 || AETHER_RADIO_FIRST_WHEEL_CHANNEL > 7
+#error "Invalid radio wheel channel block"
+#endif
+#if AETHER_RADIO_FIRST_WHEEL_CHANNEL && (!AETHER_RADIO_STOP_CHANNEL || \
+    (AETHER_RADIO_STOP_CHANNEL >= AETHER_RADIO_FIRST_WHEEL_CHANNEL && \
+     AETHER_RADIO_STOP_CHANNEL < AETHER_RADIO_FIRST_WHEEL_CHANNEL + 4))
+#error "Wheel inhibits require a distinct radio stop channel"
+#endif
 #define AETHER_WHEELS 4u
 #define AETHER_PWM_HZ 20000u
 #define AETHER_TICK_HZ 1000u

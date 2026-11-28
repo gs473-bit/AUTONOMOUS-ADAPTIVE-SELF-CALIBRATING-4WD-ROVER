@@ -83,7 +83,7 @@ All tests below are planned. **PROPOSED: verify pinmap and assembly before flash
 13. **E-stop — DANGEROUS when powered.** Open normally-closed hardware contact, verify all four motor VM feeds drop and GPIO E-stop latches. Wire-break must be detected. Manual switch release alone must NOT rearm.
     **PASS:** power cut without relying on Pi/USB and explicit rearm required.
 
-14. **Smartphone UI / closed-loop speed / ground test.** Phone uses an authenticated Pi-only local web endpoint (see `docs/smartphone_control.md`). The STM32 i-BUS input is separate and supports bench diagnostics only. Verify manual STOP and loss of Wi-Fi/phone input with **motor power disconnected first**. Enable drive only after speed limits, motor supply, E-stop, current sense and timeout are physically qualified. Tune PID on stands, then start low-speed ground trials.
+14. **Smartphone UI / closed-loop speed / ground test.** Phone uses an authenticated Pi-only local web endpoint (see `docs/smartphone_control.md`). The STM32 i-BUS input is separate. The default firmware uses it for diagnostics. The optional radio profile adds Teach, remote stop and individual wheel coast. See [the radio profile](slam-navigation.md#flysky-teach-remote-stop-and-individual-motor-coast). Verify manual STOP and loss of Wi-Fi/phone input with **motor power disconnected first**. Enable drive only after speed limits, motor supply, E-stop, current sense and timeout are physically qualified. Tune PID on stands, then start low-speed ground trials.
     **PASS:** no unsafe overspeed/stall/overcurrent; only then controlled low-speed ground run.
 
 **Systemd (only after reviewed service path and username):**

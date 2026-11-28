@@ -5,7 +5,7 @@ import threading
 import time
 
 from rover.comms.protocol import (
-    Parser, Packet, encode, DRIVE, STOP, ARM, DISARM, HEARTBEAT,
+    Parser, Packet, encode, DRIVE, STOP, ARM, DISARM, HEARTBEAT, RADIO_REQ, RADIO_STATUS,
 )
 
 class SerialTransport:
@@ -60,7 +60,7 @@ class FakeSerial:
 
 class HeartbeatLink:
     """20-50Hz heartbeat thread independent of planner; stale DRIVE becomes STOP."""
-    def __init__(self, transport=None, period=0.04, lease_s=0.15, clock=time.monotonic):
+    def __init__(self, transport=None, period=0.04, lease_s=0.15, clock=time.monotonic, *, radio_status=None):
         if not 0 < period < lease_s < 0.2:
             raise ValueError("Heartbeat/command lease must be below STM32 200ms timeout")
         self.transport = transport or SerialTransport()
@@ -73,6 +73,8 @@ class HeartbeatLink:
         self.lock = threading.RLock()
         self.stop_event = threading.Event()
         self.thread = None
+        self.radio_status = radio_status
+        self.next_radio = 0.0
 
     def _send(self, kind, payload=b""):
         packet = Packet(self.seq, kind, payload)
@@ -106,14 +108,23 @@ class HeartbeatLink:
         while not self.stop_event.is_set():
             try:
                 if self.transport.port is None:
-                    self.transport.connect()
-                    self.seq = 0
-                    self.last_drive_time = float("-inf")
+                    with self.lock:
+                        self.transport.connect()
+                        self.connection_generation += 1
+                        self.seq = 0
+                        self.last_drive_time = float("-inf")
                     # Never ARM after reconnection. MCU must require explicit ARM.
                 self.heartbeat_once()
-                self.transport.receive()
+                if self.radio_status is not None and self.clock() >= self.next_radio:
+                    with self.lock:
+                        self._send(RADIO_REQ)
+                    self.next_radio = self.clock() + 0.1
+                for packet in self.transport.receive():
+                    if self.radio_status is not None and packet.type == RADIO_STATUS:
+                        self.radio_status(packet.payload)
             except (OSError, ConnectionError):
-                self.transport.disconnect()
+                with self.lock:
+                    self.transport.disconnect()
             self.stop_event.wait(self.period)
 
     def start(self):

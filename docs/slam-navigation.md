@@ -30,9 +30,58 @@ python -m rover.navigation.route_recorder mission.json \
    `ros2 service call /aether_route_recorder/discard std_srvs/srv/Trigger '{}'`
    and begin that run again. Close the recorder after saving your final run.
 
-The recorder is independent of the phone page and transmitter. Start and Save
-are ROS service calls. Reopen the navigation preview after saving routes so
-that it reads the updated mission file.
+Start and Save are available as ROS services, or from the radio with the setup
+below. Reopen the navigation preview after saving routes so that it reads the
+updated mission file.
+
+## FlySky Teach, remote stop, and individual motor coast
+
+This profile uses the receiver’s existing i-BUS connection to the STM32.
+The Pi continues to own the USB serial link. Transmitter sticks are diagnostic
+inputs in this profile. The commissioned iPhone control page provides manual
+steering.
+
+| i-BUS channel | Function | Low | Middle | High |
+| --- | --- | --- | --- | --- |
+| CH5 | Front-left motor | Enabled | Coast | Coast |
+| CH6 | Front-right motor | Enabled | Coast | Coast |
+| CH7 | Rear-left motor | Enabled | Coast | Coast |
+| CH8 | Rear-right motor | Enabled | Coast | Coast |
+| CH9 | Teach | Idle | Record | Save |
+| CH10 | Remote stop | Allow ARM | Stop | Stop |
+
+Assign these channels to independent controls if your transmitter supports
+them. Teach needs three positions. Check that the receiver actually reports all
+six assigned inputs, using the [FlySky bench guide](bringup.md), before
+using the profile. Set the receiver’s loss-of-signal preset for CH10 to Stop,
+CH9 to Idle and CH5–CH8 to Coast. Verify those outputs with the transmitter off
+and the motor supply disconnected. A configured receiver may continue sending
+i-BUS frames after losing the transmitter, so fresh frames alone cannot detect
+that condition.
+
+Build and flash the STM32 profile using the Nucleo ST-LINK. The profile adds the
+channel map and retains the existing hardware commissioning settings.
+
+```sh
+pio run -d firmware/stm32 -e nucleo_f303re_radio
+pio run -d firmware/stm32 -e nucleo_f303re_radio -t upload
+```
+
+Moving a wheel switch between Enabled and Coast disarms all four motors. After
+an explicit ARM in manual mode, only enabled wheels may receive drive commands.
+Autonomous mode requires all four wheels enabled. In Coast, the selected
+DRV8876 receives zero PWM and nSLEEP low, leaving the motor terminals
+high-impedance. The motor supply stays connected, and gearbox drag can still be
+felt. The physical E-stop remains independent of the radio and Pi.
+
+On the Pi, install the updated service unit and set
+`AETHER_RADIO_STATUS_PATH=/run/aether/radio.json` in the service environment.
+Restart the service. Run the recorder as the same user as the service, with the
+flags from the first example plus
+`--radio-status-file /run/aether/radio.json --teach-channel 9`. Switch from Idle
+to Record, drive to the destination and stop, then switch to Save. Return to
+Idle before starting another run. Switching back to Idle during a run or losing
+the radio stream discards the unsaved recording.
 
 ## Inspect a navigation mission
 

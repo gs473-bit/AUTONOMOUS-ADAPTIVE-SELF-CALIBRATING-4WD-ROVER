@@ -6,8 +6,10 @@ import math
 import os
 from pathlib import Path
 import tempfile
+import time
 
 from rover.navigation.grid import Point
+from rover.navigation.radio_teach import TeachSwitch, read_channel
 
 
 def mission_point(value) -> Point:
@@ -120,9 +122,14 @@ def main():
     parser.add_argument("mission", type=Path)
     parser.add_argument("--pose-topic", default="/pose")
     parser.add_argument("--frame", default="map")
+    parser.add_argument("--radio-status-file", type=Path)
+    parser.add_argument("--teach-channel", type=int, choices=range(1, 11))
+
     for argument in ("max-pose-gap-s", "max-pose-step-m", "max-xy-std-m", "goal-tolerance-m"):
         parser.add_argument("--" + argument, type=float, required=True)
     options = parser.parse_args()
+    if (options.radio_status_file is None) != (options.teach_channel is None):
+        parser.error("Set both --radio-status-file and --teach-channel for radio Teach")
     try:
         recorder = RouteRecorder(options.mission, options.frame, max_gap_s=options.max_pose_gap_s,
                                  max_step_m=options.max_pose_step_m,
@@ -145,6 +152,19 @@ def main():
             self.create_service(Trigger, "~/start", self.start)
             self.create_service(Trigger, "~/save", self.save)
             self.create_service(Trigger, "~/discard", self.discard)
+            if options.teach_channel is not None:
+                self.teach = TeachSwitch(recorder)
+                self.create_timer(0.1, self.radio_tick)
+
+        def radio_tick(self):
+            value = read_channel(options.radio_status_file, options.teach_channel,
+                                 now=time.monotonic())
+            try:
+                message = self.teach.update(value, self.now_s())
+                if message:
+                    self.get_logger().info(message)
+            except (ValueError, OSError) as exc:
+                self.get_logger().warning(str(exc))
 
         def now_s(self):
             return self.get_clock().now().nanoseconds / 1e9

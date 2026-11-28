@@ -16,4 +16,19 @@ void test_overcurrent_fault_latches(void){
  motor_drv8876_t m;motor_drv8876_init(&m);m.overcurrent_a=1.0f;
  motor_drv8876_update_current(&m,1.2f);TEST_ASSERT_TRUE(m.fault);
 }
-int main(void){UNITY_BEGIN();RUN_TEST(test_default_interlock_disables_all_drive);RUN_TEST(test_overcurrent_fault_latches);return UNITY_END();}
+void test_disabling_an_active_motor_holds_sleep_low(void){
+ motor_drv8876_t m={.active=1u,.duty=.5f};
+ motor_output_t io={pwm,phase,sleep_pin};
+ last_sleep=1;last_pwm=.5f;
+ motor_drv8876_disable(&m,2u,&io);
+ TEST_ASSERT_FALSE(m.active);
+ TEST_ASSERT_EQUAL_INT(0,last_sleep);
+ TEST_ASSERT_FLOAT_WITHIN(.001f,0,last_pwm);
+}
+int main(void){
+ UNITY_BEGIN();
+ RUN_TEST(test_default_interlock_disables_all_drive);
+ RUN_TEST(test_overcurrent_fault_latches);
+ RUN_TEST(test_disabling_an_active_motor_holds_sleep_low);
+ return UNITY_END();
+}

@@ -1,5 +1,6 @@
 #include "app/controller.h"
 #include "drivers/uart_link.h"
+#include "drivers/radio_controls.h"
 #include "safety/failsafe.h"
 #include "safety/fault_manager.h"
 #include "control/wheel_speed_loop.h"
@@ -93,6 +94,38 @@ static void status_packet(void){
  /* Validity mask remains zero unless ADC + encoder hardware was accepted. */
  (void)uart_link_queue(&link,&p);
 }
+static radio_controls_t radio;
+#if AETHER_RADIO_STOP_CHANNEL
+static uint32_t radio_changed_at;
+#endif
+static int radio_blocks_motion(uint32_t now){
+#if AETHER_RADIO_STOP_CHANNEL
+ return radio.stop || radio.inhibit_mask==0x0fu ||
+        (mode && radio.inhibit_mask) || (uint32_t)(now-radio_changed_at)<100u;
+#else
+ (void)now;return 0;
+#endif
+}
+static void update_radio(uint32_t now){
+#if AETHER_RADIO_STOP_CHANNEL
+ uint16_t channels[IBUS_CHANNELS]={0};
+ const uint8_t fresh=radio_rx_snapshot(channels);
+ const radio_controls_t next=radio_controls(fresh,channels,AETHER_RADIO_STOP_CHANNEL,
+                                            AETHER_RADIO_FIRST_WHEEL_CHANNEL);
+ if(next.stop!=radio.stop || next.inhibit_mask!=radio.inhibit_mask){
+  radio_changed_at=now;
+  failsafe_disarm(&safety);
+  actuation_hw_disable_all();
+  for(unsigned i=0;i<4u;i++){
+   pid_reset(&loop.controller[i]);loop.reference[i]=loop.previous_duty[i]=0.0f;
+  }
+ }
+ radio=next;
+ if(radio_blocks_motion(now))failsafe_disarm(&safety);
+#else
+ (void)now;
+#endif
+}
 static void process(const packet_t *p,uint32_t now){
  switch(p->type){
  case PKT_HEARTBEAT:
@@ -103,14 +136,18 @@ static void process(const packet_t *p,uint32_t now){
   failsafe_disarm(&safety);queue_ack(PKT_ACK,p->sequence,0u);break;
  case PKT_ARM:
   if(p->length){queue_ack(PKT_NACK,p->sequence,2u);break;}
-  queue_ack(failsafe_arm(&safety,now)?PKT_ACK:PKT_NACK,p->sequence,4u);break;
+  queue_ack(!radio_blocks_motion(now) && failsafe_arm(&safety,now)?PKT_ACK:PKT_NACK,p->sequence,4u);break;
  case PKT_DRIVE:{
   if(p->length!=12u){queue_ack(PKT_NACK,p->sequence,2u);break;}
   float vx=get_float(&p->payload[0]),vy=get_float(&p->payload[4]),wz=get_float(&p->payload[8]);
   float speeds[4]={0};
   const mecanum_geometry_t g={AETHER_WHEEL_RADIUS_M,AETHER_WHEELBASE_M,AETHER_TRACK_WIDTH_M,AETHER_MAX_WHEEL_RAD_S};
-  if(!isfinite(vx)||!isfinite(vy)||!isfinite(wz) || !mecanum_inverse(&g,vx,vy,wz,speeds) ||
-     !wheel_loop_set(&loop,speeds) || !failsafe_drive(&safety,now)){
+  if(radio_blocks_motion(now) || !isfinite(vx)||!isfinite(vy)||!isfinite(wz) ||
+     !mecanum_inverse(&g,vx,vy,wz,speeds)){
+    failsafe_disarm(&safety);queue_ack(PKT_NACK,p->sequence,4u);break;
+  }
+  for(unsigned i=0;i<4u;i++)if(radio.inhibit_mask&(1u<<i))speeds[i]=0.0f;
+  if(!wheel_loop_set(&loop,speeds) || !failsafe_drive(&safety,now)){
     failsafe_disarm(&safety);queue_ack(PKT_NACK,p->sequence,4u);break;
   }
   queue_ack(PKT_ACK,p->sequence,0u);break;
@@ -188,6 +225,7 @@ void controller_init(void){
  last_tick=0u;tx_at=0u;txseq=0u;mode=0u;sample_at=0u;
 }
 void controller_tick(uint32_t now){
+ update_radio(now);
  if(serial_ok){
   uint8_t incoming[64];size_t n=uart_vcp_read(incoming,sizeof(incoming));
   for(size_t i=0;i<n;i++)uart_link_rx_isr(&link,incoming[i]);
@@ -230,9 +268,14 @@ void controller_tick(uint32_t now){
       float duty[4]={0};
       if(safety.outputs_enabled && adc.valid){
          wheel_loop_tick(&loop,feedback,0.005f,duty);
-         for(unsigned i=0;i<4u;i++)
-           if(!motor_drv8876_apply(&motors[i],i,duty[i],actuation_hw_outputs(),hw_ready))
+         for(unsigned i=0;i<4u;i++){
+           if(radio.inhibit_mask&(1u<<i)){
+             motor_drv8876_disable(&motors[i],i,actuation_hw_outputs());
+             pid_reset(&loop.controller[i]);loop.previous_duty[i]=0.0f;
+           }else if(!motor_drv8876_apply(&motors[i],i,duty[i],actuation_hw_outputs(),hw_ready)){
              failsafe_fault(&safety,FAULT_CONFIGURATION);
+           }
+         }
       }
     }
   }
