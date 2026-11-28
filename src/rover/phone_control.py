@@ -82,7 +82,7 @@ class PhoneController:
                 "hardware_verified": False}
 
 
-def make_server(control, token, host="127.0.0.1", port=8080):
+def make_server(control, token, host="127.0.0.1", port=8080, *, video=None):
     if not isinstance(token, str) or len(token) < 24:
         raise ValueError("AETHER_PHONE_TOKEN must contain at least 24 characters")
     if host not in ("127.0.0.1", "::1", "localhost"):
@@ -97,7 +97,7 @@ def make_server(control, token, host="127.0.0.1", port=8080):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy",
-                             "default-src 'self'; script-src 'self'; style-src 'self'")
+                             "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:")
             self.end_headers()
             self.wfile.write(content)
 
@@ -113,6 +113,19 @@ def make_server(control, token, host="127.0.0.1", port=8080):
                         "/phone.js": "text/javascript; charset=utf-8",
                         "/phone.css": "text/css; charset=utf-8"}[self.path]
                 self._send(200, pathlib.Path(__file__).with_name(filename).read_bytes(), kind)
+            elif self.path == "/api/camera.jpg":
+                if not self._authorized():
+                    self._send(401, {"error": "unauthorized"})
+                    return
+                if video is None:
+                    self._send(503, {"error": "Camera feed is disabled or unavailable"})
+                    return
+                try:
+                    frame = video.jpeg()
+                except (OSError, RuntimeError):
+                    self._send(503, {"error": "Camera frame unavailable"})
+                    return
+                self._send(200, frame, "image/jpeg")
             elif self.path == "/api/status":
                 self._send(200, control.status()) if self._authorized() else self._send(401, {"error": "unauthorized"})
             else:

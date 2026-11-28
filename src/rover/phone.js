@@ -50,3 +50,69 @@ window.addEventListener("pagehide", () => {
     body:"{}", keepalive:true
   }).catch(() => {}); // Best-effort; STM32 timeout is authoritative.
 });
+
+const cameraToggle = document.getElementById("camera-toggle");
+const cameraStatus = document.getElementById("camera-status");
+const cameraPreview = document.getElementById("camera-preview");
+let cameraRun = null;
+let cameraImageUrl = null;
+
+function stopCamera(message = "") {
+  if (cameraRun) cameraRun.abort();
+  cameraRun = null;
+  if (cameraImageUrl) URL.revokeObjectURL(cameraImageUrl);
+  cameraImageUrl = null;
+  cameraPreview.removeAttribute("src");
+  cameraPreview.hidden = true;
+  cameraToggle.textContent = "Start camera";
+  cameraStatus.textContent = message;
+}
+
+async function showCamera() {
+  const run = new AbortController();
+  cameraRun = run;
+  cameraToggle.textContent = "Stop camera";
+  cameraStatus.textContent = "Connecting…";
+  while (!run.signal.aborted) {
+    const request = new AbortController();
+    const abortRequest = () => request.abort();
+    run.signal.addEventListener("abort", abortRequest, {once: true});
+    const timeout = setTimeout(abortRequest, 3000);
+    try {
+      const response = await fetch("/api/camera.jpg", {
+        headers: {"Authorization": "Bearer " + token.value},
+        cache: "no-store",
+        signal: request.signal
+      });
+      if (!response.ok) {
+        throw new Error(response.status === 401 ? "Check your access token." : "Camera unavailable.");
+      }
+      const frame = await response.blob();
+      if (run.signal.aborted) return;
+      const nextUrl = URL.createObjectURL(frame);
+      cameraPreview.src = nextUrl;
+      cameraPreview.hidden = false;
+      if (cameraImageUrl) URL.revokeObjectURL(cameraImageUrl);
+      cameraImageUrl = nextUrl;
+      cameraStatus.textContent = "Live";
+    } catch (error) {
+      if (!run.signal.aborted) {
+        stopCamera(request.signal.aborted ? "Camera frame timed out." : error.message);
+      }
+      return;
+    } finally {
+      clearTimeout(timeout);
+      run.signal.removeEventListener("abort", abortRequest);
+    }
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+}
+
+cameraToggle.addEventListener("click", () => {
+  if (cameraRun) stopCamera();
+  else showCamera();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopCamera();
+});
+window.addEventListener("pagehide", () => stopCamera());

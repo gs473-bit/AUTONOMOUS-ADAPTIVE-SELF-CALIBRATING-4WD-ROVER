@@ -10,6 +10,10 @@
 <label>Access token <input id="token" type="password" autocomplete="off" placeholder="Enter local AETHER token"></label>
 <p id="status" role="status" aria-live="polite">Disconnected / locked until configured.</p>
 <div class="buttons"><button id="arm">Request ARM</button><button id="stop" class="stop">STOP / DISARM</button></div>
+<h2>Rover camera</h2>
+<div class="buttons"><button id="camera-toggle" type="button">Start camera</button></div>
+<p id="camera-status" role="status"></p>
+<img id="camera-preview" alt="Live view from the rover" width="640" height="480" hidden>
 <h2>Hold to move • release to stop</h2>
 <div class="pad">
 <button data-f="1" data-l="0" data-t="0">Forward</button>

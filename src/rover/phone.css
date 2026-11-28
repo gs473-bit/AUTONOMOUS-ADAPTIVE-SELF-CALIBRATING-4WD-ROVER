@@ -8,3 +8,5 @@ button{touch-action:none;user-select:none;cursor:pointer;min-height:64px;padding
 button:active{background:#447eaf}.stop{background:#a92129}
 .pad{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #status{min-height:3rem;padding:10px;color:#8ee6c2}
+
+#camera-preview { max-width: 100%; height: auto; }
