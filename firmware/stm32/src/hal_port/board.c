@@ -1,5 +1,9 @@
 #include "hal_port/board.h"
 #include "stm32f3xx_hal.h"
+void SysTick_Handler(void) {
+ HAL_IncTick();
+}
+
 void board_boot(void) {
  HAL_Init();
  if(!aether_clock_72mhz()){
