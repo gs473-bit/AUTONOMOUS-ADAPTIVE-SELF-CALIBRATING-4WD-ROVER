@@ -29,11 +29,11 @@ def main():
     else:
         logging.info("Phone UI disabled: configure AETHER_PHONE_TOKEN")
     link.start()
-    logging.info("STM32 heartbeat started; motor actuation disabled until hardware signoff")
+    logging.info("motor controller heartbeat started; motor actuation disabled until hardware signoff")
     try:
         while not stop.wait(1.0):
             if link.transport.port is None:
-                logging.warning("STM32 USB serial disconnected; waiting for reconnect")
+                logging.warning("motor controller USB serial disconnected; waiting for reconnect")
     finally:
         if web is not None:
             web.shutdown()
