@@ -5,14 +5,11 @@ compute:
   ram_gb: null # TODO
   os_release: null # TODO Raspberry Pi OS 64-bit Bookworm is assumption
   role: vision_sensors_fusion_mapping_planning_ui
-stm32:
-  board: NUCLEO-F303RE
-  mcu: STM32F303RET6
+esp:
+  board: null # exact installed board pending
+  mcu: null
   role: motor_encoder_pid_adc_safety
-  firmware_target: nucleo_f303re
-  host_uart_instance: USART2
-  host_uart_tx_pin: PA2
-  host_uart_rx_pin: PA3
+  reference_build: esp32dev
 camera:
   model: null # TODO verify CSI model
   interface: CSI
@@ -21,7 +18,7 @@ motor_driver:
   board_count_target: 4
   carrier_model: Pololu 4037 QFN
   control_mode: PH/EN
-  pins: {fl: null, fr: null, rl: null, rr: null} # proposed in docs/firmware/pinmap.md
+  pins: {fl: null, fr: null, rl: null, rr: null} # ESP board pin assignments pending
   verified: false
 motors:
   model: 25GA370-26
@@ -77,9 +74,9 @@ safety:
   motor_power_interrupted_by_estop: null # TODO physically prove
   driver_sleeps_default_low: null # TODO external pull-down
 uart:
-  path: /dev/aether_stm32
-  fallback_path: /dev/ttyACM0
-  type: Nucleo ST-LINK/V2-1 USB VCP
+  path: /dev/aether_esp
+  fallback_path: null
+  type: ESP USB serial
   baud_rate: 115200
 remote_control:
   type: smartphone_web
