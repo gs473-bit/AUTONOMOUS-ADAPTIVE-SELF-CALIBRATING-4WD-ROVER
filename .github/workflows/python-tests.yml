@@ -36,3 +36,5 @@ jobs:
       - name: Host-mocked Unity native tests
         working-directory: firmware/stm32
         run: pio test -e native
+      - name: Build ESP32 serial commissioning firmware
+        run: pio run -d firmware/esp
