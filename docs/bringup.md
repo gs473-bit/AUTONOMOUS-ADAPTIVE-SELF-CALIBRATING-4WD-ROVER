@@ -1,3 +1,5 @@
+> **Controller revision — ESP.** See the [ESP setup guide](esp-controller.md). The Nucleo-specific wiring and flashing instructions below apply only to the previous board.
+
 # AETHER-X 01 build, Pi / Nucleo bring-up — no hardware tests yet
 All tests below are planned. **PROPOSED: verify pinmap and assembly before flashing.** *Never connect motor VM before steps 1–9 are passed, and do not remove the compile-time interlock while hardware values remain TODO.*
 
