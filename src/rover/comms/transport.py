@@ -9,7 +9,7 @@ from rover.comms.protocol import (
 )
 
 class SerialTransport:
-    def __init__(self, device="/dev/aether_stm32", baudrate=115200, factory=None):
+    def __init__(self, device="/dev/aether_esp", baudrate=115200, factory=None):
         if factory is None:
             import serial
             factory = serial.Serial
@@ -33,12 +33,12 @@ class SerialTransport:
 
     def send(self, packet):
         if self.port is None:
-            raise ConnectionError("STM32 VCP unavailable")
+            raise ConnectionError("motor controller VCP unavailable")
         self.port.write(encode(packet))
 
     def receive(self):
         if self.port is None:
-            raise ConnectionError("STM32 VCP unavailable")
+            raise ConnectionError("motor controller VCP unavailable")
         return self.parser.feed(self.port.read(256))
 
 class FakeSerial:
@@ -62,7 +62,7 @@ class HeartbeatLink:
     """20-50Hz heartbeat thread independent of planner; stale DRIVE becomes STOP."""
     def __init__(self, transport=None, period=0.04, lease_s=0.15, clock=time.monotonic):
         if not 0 < period < lease_s < 0.2:
-            raise ValueError("Heartbeat/command lease must be below STM32 200ms timeout")
+            raise ValueError("Heartbeat/command lease must be below motor controller 200ms timeout")
         self.transport = transport or SerialTransport()
         self.period = period
         self.lease_s = lease_s

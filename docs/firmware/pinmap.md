@@ -1,3 +1,5 @@
+> **Controller revision — ESP.** See the [ESP setup guide](../esp-controller.md). The Nucleo-specific wiring and flashing instructions below apply only to the previous board.
+
 # AETHER-X 01 — NUCLEO-F303RE pin allocation
 **PROPOSED: verify against my actual wiring before flashing.**
 The photographed NUCLEO-F303RE has STM32F303RET6 (LQFP64), not a BlackPill.

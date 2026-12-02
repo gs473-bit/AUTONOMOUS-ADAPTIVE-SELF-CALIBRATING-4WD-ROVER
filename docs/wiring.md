@@ -1,3 +1,5 @@
+> **Controller revision — ESP.** See the [ESP setup guide](esp-controller.md). The Nucleo-specific wiring and flashing instructions below apply only to the previous board.
+
 # AETHER-X 01 split-architecture wiring — DRAFT, not verified
 
 **PROPOSED: verify against actual wiring before applying power.** This diagram does NOT authorize motor power. Pi UART GPIO14/15 are **NOT USED**; Nucleo communicates through ST-LINK USB VCP on USART2 PA2/PA3.

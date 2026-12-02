@@ -24,7 +24,7 @@ async function stopNow() {
 }
 document.getElementById("stop").addEventListener("click", stopNow);
 document.getElementById("arm").addEventListener("click", async () => {
-  if (!confirm("Request STM32 ARM? Only after physical E-stop and wiring acceptance.")) return;
+  if (!confirm("Request motor controller ARM? Only after physical E-stop and wiring acceptance.")) return;
   await action("arm");
 });
 for (const button of document.querySelectorAll(".pad button")) {
@@ -48,5 +48,5 @@ window.addEventListener("pagehide", () => {
     method:"POST", headers:{"Content-Type":"application/json",
                            "Authorization":"Bearer "+token.value},
     body:"{}", keepalive:true
-  }).catch(() => {}); // Best-effort; STM32 timeout is authoritative.
+  }).catch(() => {}); // Best-effort; motor controller timeout is authoritative.
 });

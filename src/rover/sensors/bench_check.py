@@ -1,4 +1,4 @@
-"""Read-only bench diagnostics for the two MPU6050s and the STM32 radio link."""
+"""Read-only bench diagnostics for the two MPU6050s and the motor controller radio link."""
 import argparse
 import struct
 import time
@@ -44,7 +44,7 @@ def check_radio(device):
                 if status is None:
                     continue
                 if len(status.payload) != struct.calcsize("<B10H"):
-                    raise ValueError("Unexpected STM32 receiver status format")
+                    raise ValueError("Unexpected motor controller receiver status format")
                 fresh, *channels = struct.unpack("<B10H", status.payload)
                 print(
                     " ".join(f"CH{i}={value}" for i, value in enumerate(channels, 1))
@@ -53,7 +53,7 @@ def check_radio(device):
                 )
                 break
             else:
-                raise ConnectionError("No receiver status reply from STM32")
+                raise ConnectionError("No receiver status reply from motor controller")
             time.sleep(0.2)
     finally:
         transport.disconnect()
@@ -63,7 +63,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", choices=("imu", "radio"))
     parser.add_argument("--bus", type=int, default=1)
-    parser.add_argument("--device", default="/dev/ttyACM0")
+    parser.add_argument("--device", default="/dev/aether_esp")
     args = parser.parse_args()
     try:
         if args.input == "imu":

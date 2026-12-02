@@ -1,27 +1,6 @@
-# AETHER-X 01 — Current hardware decisions (2026-11-21)
-- **4× HC-SR04** on Raspberry Pi; unique GPIO pairs and physical orientations remain TODO. **Each ECHO requires a 5V-to-3.3V divider.**
-- **Phone and radio:** The phone UI sends commands via Raspberry Pi USB VCP. The FlySky FS-iA10B connects to the Nucleo for receive-only i-BUS bench diagnostics. STM32 retains its independent 200 ms motion timeout and hardware E-stop. Arming requires an explicit action.
-- **Battery:** user-confirmed 3S2P NMC, **12V nominal, 4000mAh, 4A continuous**; peak/BMS/fuse/connector details pending. The four motors and Pi share this budget and must be current-budgeted.
-- **Motor sheet caution:** Tronsun 26:1 example states 231 RPM at 12 V, so it must NOT be silently treated as your 12 V 60 RPM variant. Seller's 103:1 / 60 RPM row is a possible match, not verified. Encoder output-shaft x4 counts remain TODO.
-- **Firmware motor actuation remains OFF.** See `docs/smartphone_control.md`, `docs/bringup.md`, `docs/config_todo.md`.
-
-Bench wiring references: [Nucleo, motors and FlySky receiver](docs/schematics/Aether_Wiring_Schematics.pdf) and [Pi, camera and sensors](docs/schematics/Aether_Raspberry_Pi_Schematic.pdf).
-
----
-# AETHER-X 01 — Pi/Nucleo split architecture (current development branch)
-
-**Safety:** The STM32 motor outputs remain compile-disabled and unverified on hardware. Do not wire or power motors based on build/CI success.
-
-- **Nucleo-F303RE:** `firmware/stm32` uses PlatformIO/STM32Cube HAL, four encoder timer candidates (TIM2/3/4/8), PWM TIM1 channels 1–3 plus TIM17 channel 1, USART2 through ST-LINK USB VCP; fault/current/estop software and host-mocked tests.
-- **Raspberry Pi 4B:** `src/rover/sensors/` implements GY-521 MPU6050, HC-SR04 via timestamped pigpio, Picamera2 interface; `src/rover/estimation/` estimates wheel odometry and gyro yaw.
-- **Communication:** `src/rover/comms/` shares the A5 5A CRC16 packet contract with `firmware/stm32/src/protocol/`; runtime heartbeat lease must not keep stale DRIVE alive.
-- **Hardware unknowns:** see `docs/config_todo.md` and **PROPOSED** `docs/firmware/pinmap.md`. Details for nSLEEP, sensor levels, and motor supply are not validated.
-- **Start:** `docs/bringup.md`; `docs/wiring.md` and deployment instructions. `main` still has historical docs; the current architecture is this branch.
-
----
 # AETHER-X 01 — Autonomous Adaptive Self-Calibrating 4WD Mecanum Rover
 
-> **Hardware alignment (November 2026):** The current architecture is Raspberry Pi 4B + STM32 NUCLEO-F303RE, four separately driven DRV8876 carriers, four 25GA370-26 geared motors, four Mecanum wheels, MPU6050, HC-SR04 and a compatible Pi Camera. Candidate 3S2P Li-ion battery. This document and repo remain unverified on hardware; TODO/null values in config are intentional hard NO-GO for powered bring-up. STM32 owns low-level PWM, encoders, PID and motor command timeout. The previous Pi-only/L298N design is obsolete.
+> **Controller revision (December 2026).** The Raspberry Pi 4B handles perception and navigation. The ESP is the selected motor controller for four DRV8876 channels. The [ESP firmware and bring-up guide](docs/esp-controller.md) covers serial commissioning. Motor actuation, encoder feedback and radio support await board-specific integration.
 
 > **Software is a scaffold, not a deployed control stack.** Never energize motors based on software tests alone.
 
@@ -54,7 +33,7 @@ An autonomous 4-wheel-drive (4WD) rover concept built around a Raspberry Pi 4B. 
 
 The rover is designed to observe its surroundings, build a usable representation of the environment, plan a route, move using independently controlled wheels, detect unexpected obstacles, and adapt when wheel performance changes or a motor channel becomes unavailable.
 
-The Raspberry Pi 4B is intended to act as the central computing host for vision, mapping, navigation, sensor processing, motor commands, and the smartphone control interface. The NUCLEO-F303RE provides an independent low-level motor controller and local fail-safe; Pi processes sensors and hosts smartphone control.
+The Raspberry Pi 4B is intended to act as the central computing host for vision, mapping, navigation, sensor processing, motor commands, and the smartphone control interface. The ESP is assigned low-level motor control and local fault handling.
 
 ### Core workflow
 
@@ -87,19 +66,19 @@ Smartphone (authenticated HTTPS/VPN on private network)
        |--- Raspberry Pi Camera (CSI)
        |--- Pi sensor fusion, mapping, planning and web UI
        |
-       +--- ST-LINK USB VCP 115200 -> NUCLEO-F303RE
+       +--- USB serial 115200 -> ESP (planned motor interfaces below)
                                       |
                                       +-- 4 independent PWM / PH / nSLEEP
                                       |    -> four Pololu DRV8876 carriers
                                       |    -> four 12V 60RPM DC gear motors
-                                      +-- four quadrature encoder timers
+                                      +-- four quadrature encoders
                                       +-- 4 current sense + battery ADC
                                       +-- hardware E-stop sense + local watchdog
 ```
 
 The motor power path is separate: a 3S2P 12V nominal/4000mAh NMC battery, **4A continuous pack limit**, fuse and physical E-stop cut supply to all four driver carriers. **The Raspberry Pi must never directly drive motor PWM.**
 
-Phone release/loss causes software STOP/command expiry, while the STM32 enforces its own 200ms lease and nSLEEP shutdown. A physical E-stop must cut motor power independently of both devices. This remains an unverified design; motors are compile-disabled until electrical commissioning.
+The Pi expires stale motion requests. The ESP commissioning build rejects all motion. Powered operation requires a validated local 200 ms timeout and independent physical E-stop.
 
 ## Planned Features
 
@@ -157,7 +136,7 @@ The following list reflects the current project concept. Exact models, quantitie
 | Raspberry Pi 4B | Main embedded computer | Selected in project architecture |
 | Camera module | Image acquisition for mapping | Exact module and Pi interface compatibility must be confirmed |
 | OV7670 VGA camera | Candidate camera module | Do not assume direct compatibility with Raspberry Pi without verifying the interface and driver path |
-| 4 × Pololu DRV8876 #4037 carriers | Four separate FL/FR/RL/RR motor channels controlled by STM32 | nSLEEP, fault, IPROPI and current limits require validation |
+| 4 × Pololu DRV8876 #4037 carriers | Four separate FL/FR/RL/RR motor channels assigned to the ESP | nSLEEP, fault, IPROPI and current limits require validation |
 | 4 × DC gear motors | Independent 4WD actuation | Motor voltage, stall current, gearing, and encoder availability to be confirmed |
 | 4 × HC-SR04 ultrasonics | Pi GPIO obstacle ranges | Quantity confirmed; each ECHO needs 3.3V protection, pin pairs/mounting TODO |
 | MPU6050 | Inertial measurements | I²C configuration and calibration required |
@@ -367,8 +346,35 @@ A license has not yet been selected. Until one is added, reuse and redistributio
 
 ## AETHER-X01 verified interface status
 
-- The Raspberry Pi runs a high-level Python process, while a planned STM32 BlackPill drives four independent FL/FR/RL/RR channels.
+- The ESP bench firmware reports DISARMED with sensor validity cleared.
 - The DRV8876 carrier pin mapping and its PH/EN/PWM mode are **TODO**, never safe to infer from the chip name.
-- Pi UART GPIO14/GPIO15 are candidates only; STM32 UART pins, baud rate, encoder timer pins and E-stop interface require board confirmation.
+- The ESP bench link uses USB serial. Board-specific motor and feedback pin assignments remain open.
 - `mecanum.wheel_radius_m`, `wheelbase_m`, `track_width_m` are null until measured; constructing geometry with missing values must fail closed.
 - See `docs/wiring-record.md` for pre-power checks and `docs/test-plan.md` for hardware acceptance evidence.
+
+<details>
+<summary>Previous Nucleo revision and its bench references</summary>
+
+# AETHER-X 01 — Historical hardware decisions (2026-11-21)
+- **4× HC-SR04** on Raspberry Pi; unique GPIO pairs and physical orientations remain TODO. **Each ECHO requires a 5V-to-3.3V divider.**
+- **Phone and radio:** The phone UI sends commands via Raspberry Pi USB VCP. The FlySky FS-iA10B connects to the Nucleo for receive-only i-BUS bench diagnostics. STM32 retains its independent 200 ms motion timeout and hardware E-stop. Arming requires an explicit action.
+- **Battery:** user-confirmed 3S2P NMC, **12V nominal, 4000mAh, 4A continuous**; peak/BMS/fuse/connector details pending. The four motors and Pi share this budget and must be current-budgeted.
+- **Motor sheet caution:** Tronsun 26:1 example states 231 RPM at 12 V, so it must NOT be silently treated as your 12 V 60 RPM variant. Seller's 103:1 / 60 RPM row is a possible match, not verified. Encoder output-shaft x4 counts remain TODO.
+- **Firmware motor actuation remains OFF.** See `docs/smartphone_control.md`, `docs/bringup.md`, `docs/config_todo.md`.
+
+Bench wiring references: [Nucleo, motors and FlySky receiver](docs/schematics/Aether_Wiring_Schematics.pdf) and [Pi, camera and sensors](docs/schematics/Aether_Raspberry_Pi_Schematic.pdf).
+
+---
+# AETHER-X 01 — Pi/Nucleo split architecture (previous controller)
+
+**Safety:** The STM32 motor outputs remain compile-disabled and unverified on hardware. Do not wire or power motors based on build/CI success.
+
+- **Nucleo-F303RE:** `firmware/stm32` uses PlatformIO/STM32Cube HAL, four encoder timer candidates (TIM2/3/4/8), PWM TIM1 channels 1–3 plus TIM17 channel 1, USART2 through ST-LINK USB VCP; fault/current/estop software and host-mocked tests.
+- **Raspberry Pi 4B:** `src/rover/sensors/` implements GY-521 MPU6050, HC-SR04 via timestamped pigpio, Picamera2 interface; `src/rover/estimation/` estimates wheel odometry and gyro yaw.
+- **Communication:** `src/rover/comms/` shares the A5 5A CRC16 packet contract with `firmware/stm32/src/protocol/`; runtime heartbeat lease must not keep stale DRIVE alive.
+- **Hardware unknowns:** see `docs/config_todo.md` and **PROPOSED** `docs/firmware/pinmap.md`. Details for nSLEEP, sensor levels, and motor supply are not validated.
+- **Start:** `docs/bringup.md`; `docs/wiring.md` and deployment instructions. `main` still has historical docs; the current architecture is this branch.
+
+---
+
+</details>

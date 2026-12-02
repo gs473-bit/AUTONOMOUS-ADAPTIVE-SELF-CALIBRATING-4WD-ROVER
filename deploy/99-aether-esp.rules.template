@@ -1,0 +1,3 @@
+# Replace placeholders with the unique identity of the ESP USB serial interface.
+# Inspect the selected port with udevadm info --query=property --name=<port>.
+SUBSYSTEM=="tty", ENV{ID_VENDOR_ID}=="REPLACE_VID", ENV{ID_MODEL_ID}=="REPLACE_PID", ENV{ID_SERIAL_SHORT}=="REPLACE_SERIAL", SYMLINK+="aether_esp", GROUP="dialout", MODE="0660"
