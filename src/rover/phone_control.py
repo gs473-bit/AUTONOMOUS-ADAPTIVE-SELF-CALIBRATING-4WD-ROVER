@@ -1,6 +1,6 @@
 """Authenticated local phone teleoperation endpoint (disabled until commissioned).
 
-A browser is never a safety interlock: STM32 owns the command timeout and E-stop.
+A browser is never a safety interlock: motor controller owns the command timeout and E-stop.
 Bind to loopback behind a trusted TLS reverse proxy or authenticated private tunnel.
 """
 from dataclasses import dataclass
@@ -41,11 +41,11 @@ class PhoneController:
         if not self.motion_enabled or self.limits is None:
             raise MotionLocked("Motor actuation is not hardware-authorized")
         if self.link.transport.port is None:
-            raise ConnectionError("STM32 USB link is disconnected")
+            raise ConnectionError("motor controller USB link is disconnected")
         self.link.arm()
         self.arm_requested = True
         self.arm_connection = self.link.connection_generation
-        return {"message": "ARM request sent; STM32 acceptance not verified"}
+        return {"message": "ARM request sent; motor controller acceptance not verified"}
 
     def drive(self, axes):
         if not self.motion_enabled or self.limits is None:
@@ -64,7 +64,7 @@ class PhoneController:
         self.link.drive(values[0] * self.limits.forward_m_s,
                         values[1] * self.limits.lateral_m_s,
                         values[2] * self.limits.turn_rad_s)
-        return {"message": "DRIVE sent; STM32 motion state not verified"}
+        return {"message": "DRIVE sent; motor controller motion state not verified"}
 
     def disarm(self):
         # Always permit a stop request, even if the motion gate is off.
@@ -153,7 +153,7 @@ def make_server(control, token, host="127.0.0.1", port=8080):
                 self._send(423, {"error": str(exc)})
                 return
             except (OSError, ConnectionError):
-                self._send(503, {"error": "STM32 link unavailable"})
+                self._send(503, {"error": "motor controller link unavailable"})
                 return
             self._send(202, output)
 
