@@ -64,3 +64,9 @@ Only work one gate at a time. A documented or simulated result is not a physical
 | 5. Regression and package | Repeat equivalent fixture tests, record metrics and failure cases, and publish current wiring, a reproducible setup and an honest demo. | Results mapped to the submitted deliverables; LiDAR stays future work. |
 
 The submitted report is evidence of the proposed Pi/Uno division, not acceptance. Prior BenchTwin checks had motor outputs disabled. Existing route-replan/no-path results are synthetic. Reuse Rev G as the mechanical baseline until measurements justify a specific change. Retain radio, camera, mapping and calibration as explicit open requirements, not removals.
+  
+## Drivetrain inventory
+
+- Four 25GA/JGA-370 12 V, **60 RPM** DC gearmotors with encoders were ordered. The earlier 26:1 / approximately 231 RPM candidate is not the purchased specification.
+- Four DRV8876 (QFN) single brushed DC motor driver carriers, supplier SKU R175416, were ordered.
+- These records do not establish which parts are installed, the exact motor/encoder electrical data, or the ratings of the assembled power path. Verify the parts' markings, matching variants, encoder data, and power/stop hardware before wiring or drive tests. The Uno revision is still unverified.
